@@ -1,0 +1,56 @@
+# argv-bandit-fuzz
+
+## What
+
+An experiment in choosing which command-line options to pass to `tiffinfo` while
+fuzzing it with AFL++. It will compare picking an option set uniformly at random
+against picking one with Thompson sampling, a multi-armed bandit method.
+
+**Status:** design settled; only the build is done. There are no results yet.
+
+## Requirements
+
+- Docker. Nothing else needs to be installed on the host.
+- AFL++ 5.04a, pinned by digest:
+  `aflplusplus/aflplusplus@sha256:4616a24e6e6d78ee6610c1b05f8719536925e246df0f3a112e0f405e3b97c825`
+- Tested on an aarch64 (ARM64) Docker host.
+
+## Build & run
+
+```sh
+make build   # download, verify, configure and build libtiff + tiffinfo in a container
+make smoke   # build, then run tiffinfo on seeds/test.tif and measure coverage with afl-showmap
+make shell   # open an interactive shell in the same container
+```
+
+The other targets (`tiff-src`, `tiff-configure`, `tiffinfo`, `check`) run only
+inside the container. Call them through `make build` / `make smoke`; run directly
+on the host, they stop with an error.
+
+## Target
+
+- libtiff 3.9.7, fuzzed through the `tiffinfo` program.
+- libtiff is built as a static library (`--disable-shared`) and linked into
+  `tiffinfo`, so the fuzzed program is a real executable, not a libtool wrapper
+  script. System libraries such as libc and zlib are still linked dynamically.
+- Compiled with `afl-clang-fast` (AFL++ coverage instrumentation) and
+  AddressSanitizer (`AFL_USE_ASAN=1`).
+- Codecs: zlib and PixarLog enabled; JPEG, old-JPEG, JBIG and C++ support disabled.
+
+## Source integrity
+
+The tarball comes from `download.osgeo.org/libtiff/`. Its SHA-256 was recorded on
+first download (2026-12-08) and is pinned in the `Makefile` (`TIFF_SHA256`);
+`make build` re-checks it before extracting. The hash has not been cross-checked
+against an independent source.
+
+## Limitations
+
+1. No JPEG support is built, so libtiff's JPEG code paths are not fuzzed.
+2. The 2007 `config.guess` / `config.sub` shipped with libtiff 3.9.7 do not
+   recognise aarch64. The build copies the 2022 versions from the AFL++ image over
+   them, so the extracted upstream source is modified.
+3. `afl-showmap` edge counts are only comparable between runs of the same build.
+4. `make smoke` needs `seeds/test.tif`, but `seeds/` is not in the repository yet.
+   To run it now, place any small TIFF file there; the official seed set will be
+   decided later.

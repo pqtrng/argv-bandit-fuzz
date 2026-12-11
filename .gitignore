@@ -1,0 +1,14 @@
+# libtiff tarball, source and build: recreated by `make build`
+# (the tarball's SHA-256 is pinned in the Makefile)
+third_party/
+
+# Build / configure logs (contain machine details)
+*.log
+
+# macOS Finder metadata
+.DS_Store
+
+showmap*.txt
+
+# Seed corpus: not published yet (see README, Limitations 4)
+seeds/
