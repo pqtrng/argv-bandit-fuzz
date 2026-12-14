@@ -18,14 +18,17 @@ against picking one with Thompson sampling, a multi-armed bandit method.
 ## Build & run
 
 ```sh
-make build   # download, verify, configure and build libtiff + tiffinfo in a container
-make smoke   # build, then run tiffinfo on seeds/test.tif and measure coverage with afl-showmap
-make shell   # open an interactive shell in the same container
+make build          # download, verify, configure and build libtiff + tiffinfo in a container
+make seeds-docker   # build, then create the 13 seed TIFFs in seeds/ and print their sha256
+make smoke          # build, create the seeds, then run tiffinfo on seeds/bw_g4.tif
+                    # and measure coverage with afl-showmap
+make shell          # open an interactive shell in the same container
+make hooks          # install the pre-commit format check (once per clone, on the host)
 ```
 
-The other targets (`tiff-src`, `tiff-configure`, `tiffinfo`, `check`) run only
-inside the container. Call them through `make build` / `make smoke`; run directly
-on the host, they stop with an error.
+The other targets (`tiff-src`, `tiff-configure`, `tiffinfo`, `seeds`, `check`) run
+only inside the container. Call them through `make build` / `make seeds-docker` /
+`make smoke`; run directly on the host, they stop with an error.
 
 ## Target
 
@@ -51,6 +54,6 @@ against an independent source.
    recognise aarch64. The build copies the 2022 versions from the AFL++ image over
    them, so the extracted upstream source is modified.
 3. `afl-showmap` edge counts are only comparable between runs of the same build.
-4. `make smoke` needs `seeds/test.tif`, but `seeds/` is not in the repository yet.
-   To run it now, place any small TIFF file there; the official seed set will be
-   decided later.
+4. `tiffinfo` 3.9.7 exits with status 0 even when it cannot open the input file,
+   so its exit status does not show whether a file was read. `make smoke` therefore
+   always recreates `seeds/` first instead of relying on it.

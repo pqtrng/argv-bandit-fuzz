@@ -9,7 +9,7 @@ TIFF_CONF_FLAGS := --disable-shared --enable-zlib --enable-pixarlog \
                    --disable-jpeg --disable-old-jpeg --disable-jbig --disable-cxx
 TIFFINFO := third_party/$(TIFF_DIR)/tools/tiffinfo
 
-.PHONY: shell build smoke tiff-src tiff-configure tiffinfo check
+.PHONY: shell build smoke seeds-docker hooks tiff-src tiff-configure tiffinfo seeds check
 
 shell:
 	docker run -it --rm -v "$(CURDIR)":/src -w /src $(AFL_IMAGE) bash
@@ -29,10 +29,13 @@ tiff-configure: tiff-src
 tiffinfo: tiff-configure
 	AFL_USE_ASAN=1 $(MAKE) -C third_party/$(TIFF_DIR) -j"$$(nproc)"
 
-check: tiffinfo
+seeds: tiffinfo
+	bash scripts/make_seeds.sh
+
+check: seeds
 	file $(TIFFINFO)
-	$(TIFFINFO) seeds/test.tif
-	afl-showmap -q -o showmap.txt -- $(TIFFINFO) seeds/test.tif
+	$(TIFFINFO) seeds/bw_g4.tif
+	afl-showmap -q -o showmap.txt -- $(TIFFINFO) seeds/bw_g4.tif
 	wc -l showmap.txt
 
 build:
@@ -40,3 +43,9 @@ build:
 
 smoke:
 	$(DOCKER) make check
+
+seeds-docker:
+	$(DOCKER) make seeds
+
+hooks:
+	pre-commit install

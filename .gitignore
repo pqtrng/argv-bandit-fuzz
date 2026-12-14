@@ -10,5 +10,6 @@ third_party/
 
 showmap*.txt
 
-# Seed corpus: not published yet (see README, Limitations 4)
+# Seed corpus: recreated byte-for-byte by `make seeds-docker`
+# (scripts/make_seeds.sh prints the sha256 of each file)
 seeds/
