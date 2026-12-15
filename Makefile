@@ -10,7 +10,7 @@ TIFF_CONF_FLAGS := --disable-shared --enable-zlib --enable-pixarlog \
 TIFF_TOOLS := third_party/$(TIFF_DIR)/tools
 TIFFINFO := $(TIFF_TOOLS)/tiffinfo
 
-.PHONY: shell build smoke seeds-docker screen-docker hooks tiff-src tiff-configure tiffinfo seeds screen check
+.PHONY: shell build smoke seeds-docker screen-docker hooks tiff-src tiff-configure tiffinfo seeds screen check options options-check options-docker options-check-docker
 
 shell:
 	docker run -it --rm -v "$(CURDIR)":/src -w /src $(AFL_IMAGE) bash
@@ -56,3 +56,15 @@ screen-docker:
 
 hooks:
 	pre-commit install
+
+options: screen
+	python3 scripts/pick_options.py
+
+options-check: screen
+	python3 scripts/pick_options.py --check
+
+options-docker:
+	$(DOCKER) make options
+
+options-check-docker:
+	$(DOCKER) make options-check

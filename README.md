@@ -6,7 +6,8 @@ An experiment in choosing which command-line options to pass to `tiffinfo` while
 fuzzing it with AFL++. It will compare picking an option set uniformly at random
 against picking one with Thompson sampling, a multi-armed bandit method.
 
-**Status:** design settled; only the build is done. There are no results yet.
+**Status:** the build, the seeds, the coverage screening and the choice of the
+bandit's option sets are done. No fuzzing has run yet, so there are no results.
 
 ## Requirements
 
@@ -22,6 +23,10 @@ make build          # download, verify, configure and build libtiff + tiffinfo i
 make seeds-docker   # build, then create the 13 seed TIFFs in seeds/ and print their sha256
 make screen-docker  # build, create the seeds, then measure the afl-showmap coverage of
                     # all 768 option sets into results/screen/ (not committed)
+make options-docker # build, create the seeds, screen, then pick the 4 option sets
+                    # and write option_sets.txt (committed)
+make options-check-docker  # same, but compare with the committed option_sets.txt
+                    # instead of writing it; fails if they differ
 make smoke          # build, create the seeds, then run tiffinfo on seeds/bw_g4.tif
                     # and measure coverage with afl-showmap
 make shell          # open an interactive shell in the same container
@@ -29,9 +34,20 @@ make hooks          # install the pre-commit format check (once per clone, on th
 ```
 
 The other targets (`tiff-src`, `tiff-configure`, `tiffinfo`, `seeds`, `screen`,
-`check`) run only inside the container. Call them through `make build` /
-`make seeds-docker` / `make screen-docker` / `make smoke`; run directly on the host,
-they stop with an error.
+`options`, `options-check`, `check`) run only inside the container. Call them
+through the `-docker` targets above or `make build` / `make smoke`; run directly on
+the host, they stop with an error.
+
+## Option sets
+
+`option_sets.txt` lists the bandit's 5 arms, one per line: `none` (no options,
+the baseline) and the 4 option sets picked by `scripts/pick_options.py` from the
+screening results. The script removes the edges an option set reaches only while
+parsing argv, keeps sets of 1 to 3 flags that reach an edge the baseline does not,
+tries every choice of 4 and keeps the one covering the most edges outside the
+baseline, with a fixed tie-break. The file's header records the numbers of the
+run. Do not edit it by hand: `make options-check-docker` recomputes it and fails
+if it differs.
 
 ## Target
 
