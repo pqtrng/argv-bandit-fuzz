@@ -7,9 +7,10 @@ TIFF_URL := https://download.osgeo.org/libtiff/$(TIFF_TGZ)
 TIFF_SHA256 := f5d64dd4ce61c55f5e9f6dc3920fbe5a41e02c2e607da7117a35eb5c320cef6a
 TIFF_CONF_FLAGS := --disable-shared --enable-zlib --enable-pixarlog \
                    --disable-jpeg --disable-old-jpeg --disable-jbig --disable-cxx
-TIFFINFO := third_party/$(TIFF_DIR)/tools/tiffinfo
+TIFF_TOOLS := third_party/$(TIFF_DIR)/tools
+TIFFINFO := $(TIFF_TOOLS)/tiffinfo
 
-.PHONY: shell build smoke seeds-docker hooks tiff-src tiff-configure tiffinfo seeds check
+.PHONY: shell build smoke seeds-docker screen-docker hooks tiff-src tiff-configure tiffinfo seeds screen check
 
 shell:
 	docker run -it --rm -v "$(CURDIR)":/src -w /src $(AFL_IMAGE) bash
@@ -30,7 +31,10 @@ tiffinfo: tiff-configure
 	AFL_USE_ASAN=1 $(MAKE) -C third_party/$(TIFF_DIR) -j"$$(nproc)"
 
 seeds: tiffinfo
-	bash scripts/make_seeds.sh
+	TIFF_TOOLS=$(TIFF_TOOLS) bash scripts/make_seeds.sh
+
+screen: seeds
+	TIFFINFO=$(TIFFINFO) bash scripts/screen.sh
 
 check: seeds
 	file $(TIFFINFO)
@@ -46,6 +50,9 @@ smoke:
 
 seeds-docker:
 	$(DOCKER) make seeds
+
+screen-docker:
+	$(DOCKER) make screen
 
 hooks:
 	pre-commit install

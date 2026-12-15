@@ -20,15 +20,18 @@ against picking one with Thompson sampling, a multi-armed bandit method.
 ```sh
 make build          # download, verify, configure and build libtiff + tiffinfo in a container
 make seeds-docker   # build, then create the 13 seed TIFFs in seeds/ and print their sha256
+make screen-docker  # build, create the seeds, then measure the afl-showmap coverage of
+                    # all 768 option sets into results/screen/ (not committed)
 make smoke          # build, create the seeds, then run tiffinfo on seeds/bw_g4.tif
                     # and measure coverage with afl-showmap
 make shell          # open an interactive shell in the same container
 make hooks          # install the pre-commit format check (once per clone, on the host)
 ```
 
-The other targets (`tiff-src`, `tiff-configure`, `tiffinfo`, `seeds`, `check`) run
-only inside the container. Call them through `make build` / `make seeds-docker` /
-`make smoke`; run directly on the host, they stop with an error.
+The other targets (`tiff-src`, `tiff-configure`, `tiffinfo`, `seeds`, `screen`,
+`check`) run only inside the container. Call them through `make build` /
+`make seeds-docker` / `make screen-docker` / `make smoke`; run directly on the host,
+they stop with an error.
 
 ## Target
 

@@ -5,7 +5,7 @@
 # identifies the seed set.
 set -euo pipefail
 
-X=third_party/tiff-3.9.7/tools
+X=${TIFF_TOOLS:-third_party/tiff-3.9.7/tools}
 K=/AFLplusplus/testcases/images/tiff/not_kitty.tiff
 
 for t in "$X/tiffcp" "$X/ppm2tiff"; do

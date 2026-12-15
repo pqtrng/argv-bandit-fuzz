@@ -13,3 +13,7 @@ showmap*.txt
 # Seed corpus: recreated byte-for-byte by `make seeds-docker`
 # (scripts/make_seeds.sh prints the sha256 of each file)
 seeds/
+
+# Screening output: edge IDs are only valid for this exact build;
+# recreated by `make screen-docker`
+results/screen*/
