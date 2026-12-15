@@ -6,8 +6,8 @@ An experiment in choosing which command-line options to pass to `tiffinfo` while
 fuzzing it with AFL++. It will compare picking an option set uniformly at random
 against picking one with Thompson sampling, a multi-armed bandit method.
 
-**Status:** the build, the seeds, the coverage screening and the choice of the
-bandit's option sets are done. No fuzzing has run yet, so there are no results.
+**Status:** setup done, no fuzzing has run yet. Why the experiment is set up this
+way: [DESIGN.md](DESIGN.md).
 
 ## Requirements
 
@@ -40,14 +40,10 @@ the host, they stop with an error.
 
 ## Option sets
 
-`option_sets.txt` lists the bandit's 5 arms, one per line: `none` (no options,
-the baseline) and the 4 option sets picked by `scripts/pick_options.py` from the
-screening results. The script removes the edges an option set reaches only while
-parsing argv, keeps sets of 1 to 3 flags that reach an edge the baseline does not,
-tries every choice of 4 and keeps the one covering the most edges outside the
-baseline, with a fixed tie-break. The file's header records the numbers of the
-run. Do not edit it by hand: `make options-check-docker` recomputes it and fails
-if it differs.
+`option_sets.txt` lists the bandit's 5 arms, one per line: `none` (the baseline)
+and the 4 option sets picked by `scripts/pick_options.py`. Do not edit it by hand:
+`make options-check-docker` recomputes it and fails if it differs. How and why
+they are picked: [DESIGN.md](DESIGN.md#5-option-sets).
 
 ## Target
 
