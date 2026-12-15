@@ -6,8 +6,18 @@ An experiment in choosing which command-line options to pass to `tiffinfo` while
 fuzzing it with AFL++. It will compare picking an option set uniformly at random
 against picking one with Thompson sampling, a multi-armed bandit method.
 
-**Status:** setup done, no fuzzing has run yet. Why the experiment is set up this
-way: [DESIGN.md](DESIGN.md).
+## Status
+
+Why the experiment is set up this way: [DESIGN.md](DESIGN.md).
+
+- [x] Build `tiffinfo` with AFL++ and ASan in a pinned container
+- [x] Reproducible seeds, coverage screening, choice of the 5 arms ([DESIGN.md](DESIGN.md))
+- [ ] Runner and random strategy
+- [ ] Pilot run: restart cost, share of rounds with new edges
+- [ ] Thompson sampling strategy
+- [ ] Analysis plan in DESIGN.md, written before the main runs
+- [ ] Main runs: 2 strategies × 5 runs × 2 h
+- [ ] Crash triage and analysis; results in this README
 
 ## Requirements
 
