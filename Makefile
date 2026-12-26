@@ -9,8 +9,10 @@ TIFF_CONF_FLAGS := --disable-shared --enable-zlib --enable-pixarlog \
                    --disable-jpeg --disable-old-jpeg --disable-jbig --disable-cxx
 TIFF_TOOLS := third_party/$(TIFF_DIR)/tools
 TIFFINFO := $(TIFF_TOOLS)/tiffinfo
+SECS ?= 300
+OUT  ?= results/runs/try
 
-.PHONY: shell build smoke seeds-docker screen-docker hooks tiff-src tiff-configure tiffinfo seeds screen check options options-check options-docker options-check-docker
+.PHONY: shell build smoke seeds-docker screen-docker hooks tiff-src tiff-configure tiffinfo seeds screen check options options-check options-docker options-check-docker run run-docker
 
 shell:
 	docker run -it --rm -v "$(CURDIR)":/src -w /src $(AFL_IMAGE) bash
@@ -33,6 +35,9 @@ tiffinfo: tiff-configure
 seeds: tiffinfo
 	TIFF_TOOLS=$(TIFF_TOOLS) bash scripts/make_seeds.sh
 
+run: seeds
+	python3 scripts/run.py --secs $(SECS) --out $(OUT)
+
 screen: seeds
 	TIFFINFO=$(TIFFINFO) bash scripts/screen.sh
 
@@ -53,6 +58,9 @@ seeds-docker:
 
 screen-docker:
 	$(DOCKER) make screen
+
+run-docker:
+	$(DOCKER) make run SECS=$(SECS) OUT=$(OUT)
 
 hooks:
 	pre-commit install

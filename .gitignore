@@ -17,3 +17,6 @@ seeds/
 # Screening output: edge IDs are only valid for this exact build;
 # recreated by `make screen-docker`
 results/screen*/
+
+results/runs/
+__pycache__/
