@@ -1,10 +1,11 @@
-"""
-RUN AFL++
-"""
+"""Run AFL++ on tiffinfo for one round with one option set.
 
-# The bandit's 5 arms, written by scripts/pick_options.py.
+Writes the seeds' sha256 and AFL++'s output to <out>.log.
+Needs the seeds and tiffinfo already built (make seeds-docker).
+"""
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -28,8 +29,16 @@ NUMERIC = (
 )
 
 
+def seed_hashes() -> list:
+    lines = []
+    for p in sorted(SEEDS.glob("*.tif")):
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+        lines.append(f"{h}  {p.name}")
+    return lines
+
+
 def die(msg: str) -> None:
-    # sys.exit with a string prints it ot stderr and exits with code 1/
+    # sys.exit with a string prints it to stderr and exits with code 1.
     sys.exit(f"run.py: {msg}")
 
 
@@ -75,7 +84,9 @@ def check_inputs(out: Path) -> None:
         die(f"missing {TIFFINFO}: run 'make build' first")
     n = len(list(SEEDS.glob("*.tif")))
     if n != N_SEEDS:
-        die(f"expected {N_SEEDS} seeds in {SEEDS}/, got {n}")
+        die(
+            f"expected {N_SEEDS} seeds in {SEEDS}/, got {n}: run 'make seeds-docker' first"
+        )
     for p in (out, log_path(out)):
         if p.exists():
             die(f"{p} already exists: pick a new --out")
@@ -84,15 +95,18 @@ def check_inputs(out: Path) -> None:
 
 def run_afl(cmd: list, log: Path) -> float:
     """Run cmd with AFL++'s UI off, output to log. Return wall seconds."""
+    # AFL_TMPDIR: AFL++ writes the input file it is about to test before every exec;
+    # keep that file off the Mac-mounted /src, where it halves the speed
+    # (30 s: 16,935 execs without it, 33,459 with it).
     env = dict(os.environ, AFL_NO_UI="1", AFL_TMPDIR="/tmp")
     start = time.monotonic()
-    with open(log, "w") as f:
+    with open(log, "a") as f:
         rc = subprocess.run(
             cmd, stdout=f, stderr=subprocess.STDOUT, env=env, check=False
         ).returncode
     wall = time.monotonic() - start
     if rc != 0:
-        die(f"afl-fuzz exist with {rc}:see {log}")
+        die(f"afl-fuzz exited with {rc}: see {log}")
     return wall
 
 
@@ -119,11 +133,18 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True, help="new AFL++ output folder")
     args = ap.parse_args()
 
+    if args.secs < 1:
+        die(f"--secs must be at least 1, got {args.secs}")
+
     arms = read_arms(OPTIONS_FILE)
     check_inputs(args.out)
+    log = log_path(args.out)
+    with open(log, "w") as f:
+        f.write("# seeds (sha256)\n")
+        f.write("\n".join(seed_hashes()) + "\n")
     arm = arms[4]  # fixed in version 1: -d -s -z
     cmd = build_command(arm, args.secs, args.out)
-    wall = run_afl(cmd, log_path(args.out))
+    wall = run_afl(cmd, log)
     s = read_stats(args.out)
 
     print(f"arm: {' '.join(arm) or 'none'}  wall: {wall:.1f} s (asked {args.secs})")

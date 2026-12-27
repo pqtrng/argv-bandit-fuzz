@@ -35,7 +35,7 @@ tiffinfo: tiff-configure
 seeds: tiffinfo
 	TIFF_TOOLS=$(TIFF_TOOLS) bash scripts/make_seeds.sh
 
-run: seeds
+run:
 	python3 scripts/run.py --secs $(SECS) --out $(OUT)
 
 screen: seeds
