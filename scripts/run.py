@@ -1,12 +1,13 @@
-"""Run AFL++ on tiffinfo for one round with one option set.
+"""Run AFL++ on tiffinfo for several rounds, with a random option set each round.
 
-Writes the seeds' sha256 and AFL++'s output to <out>.log.
+Each round starts from <out>/pool and adds the files it found to it.
 Needs the seeds and tiffinfo already built (make seeds-docker).
 """
 
 import argparse
 import hashlib
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -55,14 +56,16 @@ def read_arms(path: Path) -> list:
     return arms
 
 
-def build_command(arm: list, secs: int, out: Path) -> list:
+def build_command(arm: list, secs: int, inp: Path, out: Path) -> list:
     """Return the afl-fuzz command for one round, as a list."""
     return [
         "afl-fuzz",
         "-V",
         str(secs),
+        "-t",
+        "100+",  # skip pool files that are too slow for this arm; 100ms at most
         "-i",
-        str(SEEDS),
+        str(inp),
         "-o",
         str(out),
         "--",
@@ -87,10 +90,29 @@ def check_inputs(out: Path) -> None:
         die(
             f"expected {N_SEEDS} seeds in {SEEDS}/, got {n}: run 'make seeds-docker' first"
         )
-    for p in (out, log_path(out)):
-        if p.exists():
-            die(f"{p} already exists: pick a new --out")
-    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        die(f"{out} already exists: pick a new --out")
+
+
+def make_pool(run_dir: Path) -> Path:
+    """Create run_dir/pool with the seeds; write their hashes. Return the pool."""
+    pool = run_dir / "pool"
+    pool.mkdir(parents=True)
+    for p in sorted(SEEDS.glob("*.tif")):
+        shutil.copy(p, pool / p.name)
+    (run_dir / "seeds.sha256").write_text("\n".join(seed_hashes()) + "\n")
+    return pool
+
+
+def add_to_pool(round_dir: Path, pool: Path, n: int) -> int:
+    """Copy the files round n found into pool. Return how many."""
+    added = 0
+    for p in sorted((round_dir / "default" / "queue").glob("id:*")):
+        if ",orig:" in p.name:  # came from the pool, not found in this round
+            continue
+        shutil.copy(p, pool / f"r{n:02d}_{p.name}")
+        added += 1
+    return added
 
 
 def run_afl(cmd: list, log: Path) -> float:
@@ -98,7 +120,14 @@ def run_afl(cmd: list, log: Path) -> float:
     # AFL_TMPDIR: AFL++ writes the input file it is about to test before every exec;
     # keep that file off the Mac-mounted /src, where it halves the speed
     # (30 s: 16,935 execs without it, 33,459 with it).
-    env = dict(os.environ, AFL_NO_UI="1", AFL_TMPDIR="/tmp")
+    # AFL_CRASHING_SEEDS_AS_NEW_CRASH: a pool file can be fine for one arm and
+    # crash another; save that crash instead of skipping the file.
+    env = dict(
+        os.environ,
+        AFL_NO_UI="1",
+        AFL_TMPDIR="/tmp",
+        AFL_CRASHING_SEEDS_AS_NEW_CRASH="1",
+    )
     start = time.monotonic()
     with open(log, "a") as f:
         rc = subprocess.run(
@@ -127,35 +156,48 @@ def read_stats(out: Path) -> dict:
     return stats
 
 
+def run_round(run_dir: Path, pool: Path, arm: list, n: int, secs: int) -> None:
+    """Fuzz from pool with arm for one round, then add what it found to pool."""
+    out = run_dir / f"round_{n:02d}"
+    before = len(list(pool.iterdir()))
+    wall = run_afl(
+        cmd=build_command(arm=arm, secs=secs, inp=pool, out=out), log=log_path(out=out)
+    )
+    s = read_stats(out=out)
+    added = add_to_pool(round_dir=out, pool=pool, n=n)
+    print(
+        f"round {n:02d} arm: {' '.join(arm) or 'none'} "
+        f"pool {before} + {added} wall {wall:.1f} s",
+        flush=True,
+    )
+    print(" " + " ".join(f"{key} {s[key]}" for key in NUMERIC), flush=True)
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Run one AFL++ round on tiffinfo.")
+    ap = argparse.ArgumentParser(
+        description="Run AFL++ rounds on tiffinfo, with a random arm each round."
+    )
     ap.add_argument("--secs", type=int, default=300, help="round length (afl-fuzz -V)")
-    ap.add_argument("--out", type=Path, required=True, help="new AFL++ output folder")
+    ap.add_argument("--rounds", type=int, default=24, help="number of rounds")
+    ap.add_argument("--seed", type=int, required=True, help="seed for the arm order")
+    ap.add_argument("--out", type=Path, required=True, help="new run folder")
     args = ap.parse_args()
 
     if args.secs < 1:
         die(f"--secs must be at least 1, got {args.secs}")
+    if args.rounds < 1:
+        die(f"--rounds must be at least 1, got {args.rounds}")
 
     arms = read_arms(OPTIONS_FILE)
     check_inputs(args.out)
-    log = log_path(args.out)
-    with open(log, "w") as f:
-        f.write("# seeds (sha256)\n")
-        f.write("\n".join(seed_hashes()) + "\n")
-    arm = arms[4]  # fixed in version 1: -d -s -z
-    cmd = build_command(arm, args.secs, args.out)
-    wall = run_afl(cmd, log)
-    s = read_stats(args.out)
 
-    print(f"arm: {' '.join(arm) or 'none'}  wall: {wall:.1f} s (asked {args.secs})")
-    print(
-        f"execs_done {s['execs_done']}  edges_found {s['edges_found']}  "
-        f"saved_crashes {s['saved_crashes']}"
-    )
-    print(
-        f"calibration_time {s['calibration_time']}  fuzz_time {s['fuzz_time']}  "
-        f"exec_timeout {s['exec_timeout']}"
-    )
+    pool = make_pool(run_dir=args.out)
+    print(f"seed {args.seed} rounds {args.rounds} secs {args.secs}", flush=True)
+    rng = random.Random(args.seed)  # once, before the loop
+    for n in range(1, args.rounds + 1):
+        run_round(
+            run_dir=args.out, pool=pool, arm=rng.choice(arms), n=n, secs=args.secs
+        )
 
 
 if __name__ == "__main__":

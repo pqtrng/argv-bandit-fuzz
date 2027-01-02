@@ -3,7 +3,7 @@
 This file explains why the experiment is set up the way it is. How to build and
 run it is in [README.md](README.md).
 
-Items marked *to be measured in the pilot* are planned checks. The pilot is a
+Items marked _to be measured in the pilot_ are planned checks. The pilot is a
 set of short runs before the main experiment. It has not run yet, so these items
 have no numbers.
 
@@ -44,7 +44,7 @@ Each decision gives what was chosen, why, and what the pilot will check.
   that round.
 - **Why:** it is the simplest rule, and the round is the only unit the bandit
   controls.
-- **Limitation:** all arms share one input queue (3.5). A round can find an edge
+- **Limitation:** all arms share one input pool (3.5). A round can find an edge
   thanks to an input that an earlier arm added, so credit can land on the wrong
   arm.
 
@@ -54,10 +54,10 @@ Each decision gives what was chosen, why, and what the pilot will check.
 - **Why:** short rounds give the bandit more decisions; each round still has to
   be long enough to pay for restarting AFL++ with new options.
 - **Pilot checks:**
-  - (a) how long a restart takes (*to be measured in the pilot*). If it is
+  - (a) how long a restart takes (_to be measured in the pilot_). If it is
     more than 30 s, the round length changes to 10 minutes.
-  - (b) what share of rounds in the second hour still find a new edge (*to be
-    measured in the pilot*). If it is below about 20%, the reward is nearly
+  - (b) what share of rounds in the second hour still find a new edge (_to be
+    measured in the pilot_). If it is below about 20%, the reward is nearly
     always 0 late in the run; this goes into the limitations, or decision 3.1
     is revisited.
 
@@ -69,11 +69,28 @@ Each decision gives what was chosen, why, and what the pilot will check.
 - **Why:** with only 24 rounds, the bandit can learn about at most roughly 4 to 6
   arms. How the 4 sets were picked is in section 5.
 
-### 3.5 One shared queue per run, same seeds for every run
+### 3.5 One shared pool per run, same seeds for every run
 
-- **Choice:** within a 2-hour run, all arms share one input queue. Every run
-  starts from the same 13 seeds.
+- **Choice:** within a 2-hour run, all arms share one input pool, the folder
+  `pool/`. Every run starts it from the same 13 seeds.
 - **Why:** so that runs, and the two strategies, can be compared with each other.
+
+### 3.6 A new AFL++ output folder for every round
+
+- **Choice:** each round starts AFL++ from the pool with a new, empty output
+  folder. After the round, the files AFL++ added to its queue in that round are
+  copied into the pool. Crashing inputs stay in the round's folder. AFL++'s resume
+  feature (`AFL_AUTORESUME`) is not used.
+- **Why:** the option set can change from one round to the next, so a round is not
+  a continuation of the previous one. Separate folders keep the statistics and
+  crashes of each round apart, and the reward is given per round.
+- **Cost:** every round first re-runs the whole pool, which grows during the run.
+  Most of this time counts towards the 5 minutes, but some is added on top;
+  3.3 (a) measures it.
+
+- **Limitation:** a pool file that crashes under a later arm is reported again in
+  every round where it crashes. New crashes therefore cannot be counted from
+  AFL++'s own `saved_crashes`.
 
 ## 4. Seeds
 
@@ -120,15 +137,15 @@ the same 3 choices tie, and the rule picks the same set.
 From the script's report (`make options-docker`) and the header of
 `option_sets.txt`:
 
-| Step | Count |
-|---|---|
-| Option sets | 768 |
-| Groups after subtracting | 216 |
-| Candidates (1–3 flags, beyond baseline) | 54 |
-| Choices of 4 tried | 316,251 |
-| Baseline edges | 474 |
-| Edges outside baseline, reached by any of the 768 sets | 399 |
-| Covered by the 4 picked sets | 393 / 399 (98.5%) |
+| Step                                                   | Count             |
+| ------------------------------------------------------ | ----------------- |
+| Option sets                                            | 768               |
+| Groups after subtracting                               | 216               |
+| Candidates (1–3 flags, beyond baseline)                | 54                |
+| Choices of 4 tried                                     | 316,251           |
+| Baseline edges                                         | 474               |
+| Edges outside baseline, reached by any of the 768 sets | 399               |
+| Covered by the 4 picked sets                           | 393 / 399 (98.5%) |
 
 3 choices tie at 393 edges, all with 12 flags in total. String order picks:
 

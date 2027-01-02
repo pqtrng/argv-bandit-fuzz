@@ -41,7 +41,8 @@ make smoke          # build, create the seeds, then run tiffinfo on seeds/bw_g4.
                     # and measure coverage with afl-showmap
 make shell          # open an interactive shell in the same container
 make hooks          # install the pre-commit format check (once per clone, on the host)
-make run-docker     # one AFL++ round on tiffinfo into results/runs/ (SECS=, OUT=);
+make run-docker     # AFL++ rounds on tiffinfo with a random option set each round;
+                    # SEED= is required (also SECS=, ROUNDS=, OUT=);
                     # does not build or create seeds: run make seeds-docker first
 ```
 
